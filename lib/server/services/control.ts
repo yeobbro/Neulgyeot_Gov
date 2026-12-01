@@ -35,7 +35,7 @@ export type Subject = {
   dispatch: { id: string; status: string; assigneeName: string } | null;
 };
 
-export async function controlOverview(tx: Db, actor: Actor, now = new Date()) {
+export async function controlOverview(tx: Db, actor: Actor, now = new Date(), opts: { auditAs?: "control.view" | "field.view" } = {}) {
   if (!isStaff(actor)) throw forbidden();
   const params: unknown[] = [];
   const scope = regionScopeSql(actor, "c.region_unit_id", params);
@@ -189,7 +189,7 @@ export async function controlOverview(tx: Db, actor: Actor, now = new Date()) {
     };
   }).sort((a, b) => b.openSignals - a.openSignals || (a.vitality ?? 100) - (b.vitality ?? 100));
 
-  await audit(tx, actor, "control.view", { type: "control" }, "success", {
+  await audit(tx, actor, opts.auditAs ?? "control.view", { type: opts.auditAs === "field.view" ? "field" : "control" }, "success", {
     subjects: subjects.length, currentLocationsShown: subjects.filter((s) => s.location.mode === "current").length,
   });
 
@@ -323,11 +323,12 @@ export async function requestDispatch(tx: Db, actor: Actor, caseId: string, b: z
   return { id };
 }
 
-export const dispatchUpdateBody = z.object({ status: z.enum(["accepted", "on_site", "completed", "cancelled"]), note: z.string().trim().max(500).optional().default("") }).strict();
+export const dispatchUpdateBody = z.object({ status: z.enum(["accepted", "on_site", "completed", "cancelled"]), note: z.string().trim().max(500).optional().default("") }).strict()
+  .refine((b) => b.status !== "completed" || b.note.length >= 2, { message: "완료할 때는 현장 확인 내용을 적어야 합니다.", path: ["note"] });
 
 /** The assignee moves the dispatch along; an admin may also cancel. */
 export async function updateDispatch(tx: Db, actor: Actor, dispatchId: string, b: z.infer<typeof dispatchUpdateBody>) {
-  const [d] = await tx.query<{ case_id: string; status: DispatchStatus; assignee_id: string }>(`SELECT case_id, status, assignee_id FROM field_dispatches WHERE id = $1 FOR UPDATE`, [dispatchId]);
+  const [d] = await tx.query<{ case_id: string; status: DispatchStatus; assignee_id: string; reason: string }>(`SELECT case_id, status, assignee_id, reason FROM field_dispatches WHERE id = $1 FOR UPDATE`, [dispatchId]);
   if (!d) throw notFound("출동요청");
   await assertCaseRead(tx, actor, d.case_id);
   const mayAct = d.assignee_id === actor.id || (isAdmin(actor) && b.status === "cancelled");
@@ -336,8 +337,19 @@ export async function updateDispatch(tx: Db, actor: Actor, dispatchId: string, b
   const col = { accepted: "accepted_at", on_site: "arrived_at", completed: "closed_at", cancelled: "closed_at" }[b.status];
   await tx.query(`UPDATE field_dispatches SET status = $2, ${col} = now(), note = CASE WHEN $3 = '' THEN note ELSE $3 END WHERE id = $1`, [dispatchId, b.status, b.note]);
   if (b.status === "on_site" || b.status === "completed") await tx.query(`UPDATE care_cases SET last_contact_at = now() WHERE id = $1`, [d.case_id]);
+  let recordId: string | null = null;
+  if (b.status === "completed") {
+    // The field note becomes a regular 방문 상담 기록 on the case (same history, same edit/audit rules as other records).
+    recordId = newId("rec");
+    await tx.query(
+      `INSERT INTO case_records (id, tenant_id, case_id, record_type, body, occurred_at, author_id) VALUES ($1,$2,$3,'visit',$4,now(),$5)`,
+      [recordId, actor.tenantId, d.case_id, `[현장 출동] 요청 사유: ${d.reason}\n현장 확인: ${b.note}`, actor.id],
+    );
+    await tx.query(`UPDATE field_dispatches SET case_record_id = $2 WHERE id = $1`, [dispatchId, recordId]);
+    await audit(tx, actor, "record.create", { type: "case_record", id: recordId }, "success", { caseId: d.case_id, source: "field_dispatch" });
+  }
   await audit(tx, actor, "control.dispatch_update", { type: "field_dispatch", id: dispatchId }, "success", { from: d.status, to: b.status });
-  return { ok: true };
+  return { ok: true, recordId };
 }
 
 /** Case managers who may receive a dispatch, per region (for the popup selector). */
