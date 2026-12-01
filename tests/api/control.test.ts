@@ -97,8 +97,10 @@ test("dispatch: region-checked assignee, one active per case, linked alert moves
   assert.equal(a.status, "in_progress");
 
   assert.equal((await call(dispatchStatus.POST, { as: DEMO_USERS.admin, params: { id: r.json.id }, body: { status: "accepted" } })).status, 403);
-  assert.equal((await call(dispatchStatus.POST, { as: DEMO_USERS.cmHaesol, params: { id: r.json.id }, body: { status: "completed" } })).status, 409);
-  for (const s of ["accepted", "on_site", "completed"]) assert.equal((await call(dispatchStatus.POST, { as: DEMO_USERS.cmHaesol, params: { id: r.json.id }, body: { status: s } })).status, 200, s);
+  assert.equal((await call(dispatchStatus.POST, { as: DEMO_USERS.cmHaesol, params: { id: r.json.id }, body: { status: "completed", note: "건너뛰기 시도" } })).status, 409, "cannot jump from requested to completed");
+  for (const s of ["accepted", "on_site"]) assert.equal((await call(dispatchStatus.POST, { as: DEMO_USERS.cmHaesol, params: { id: r.json.id }, body: { status: s } })).status, 200, s);
+  assert.equal((await call(dispatchStatus.POST, { as: DEMO_USERS.cmHaesol, params: { id: r.json.id }, body: { status: "completed" } })).status, 400, "a field note is required");
+  assert.equal((await call(dispatchStatus.POST, { as: DEMO_USERS.cmHaesol, params: { id: r.json.id }, body: { status: "completed", note: "현장 확인 완료" } })).status, 200);
   assert.equal((await call(dispatches.POST, { as: DEMO_USERS.providerNursing, params: { id: "case_11" }, body: { reason: "x요청" } })).status, 404);
 });
 

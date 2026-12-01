@@ -23,6 +23,7 @@ export const AUDIT_ACTIONS = [
   "wearable.register", "wearable.consent_withdraw", "wearable.intake", "wearable.signal_review", "wearable.view", "wearable.readings_intake",
   "control.view", "control.alert_update", "control.dispatch_request", "control.dispatch_update",
   "location.intake", "location.consent_register", "location.consent_withdraw", "location.designated_update",
+  "field.view", "visit.update",
   "settings.update", "access.denied",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
