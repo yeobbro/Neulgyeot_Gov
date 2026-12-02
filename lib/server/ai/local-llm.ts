@@ -19,7 +19,7 @@ import type { DraftKind } from "../services/ai";
 import type { ProviderRecord } from "./fact-policy";
 import { CircuitBreaker, ProviderUnavailable, type AIProvider, type ProviderDraft } from "./provider";
 
-export const LOCAL_LLM_PROMPT_VERSION = "gov-local-llm-v1";
+export const LOCAL_LLM_PROMPT_VERSION = "gov-local-llm-v2";
 
 export type LocalLLMConfig = {
   /** e.g. http://127.0.0.1:11434 (Ollama) or https://llm.intra.example (vLLM). "/v1" is appended. */
@@ -39,6 +39,18 @@ const KIND_GOAL: Record<DraftKind, string> = {
   referral_summary: "병원 퇴원 연계 신청을 지자체 담당자가 검토하기 위한 요약",
   social_opinion: "지역사회 통합돌봄 검토용 사회복지 종합 소견서 초안",
   meeting_brief: "통합지원회의에서 쓸 사례 요약과 확인할 질문",
+  morning_check: "사례관리자가 아침에 읽는, 스마트링 착용 어르신의 어제 생활 기록 요약(평소와 비교)과 오늘 확인할 일",
+};
+
+/** Extra rules for a kind (appended to the common rules). */
+const KIND_RULES: Partial<Record<DraftKind, string[]>> = {
+  morning_check: [
+    "7. 건강 상태를 해석하거나 질병·발열·감염을 추정하지 않습니다. 기록된 수치를 평소와 비교하고, 오늘 전화·방문으로 확인할 일만 씁니다.",
+    "8. 차이를 말할 때는 사실에 적힌 '차이' 값을 그대로 씁니다. 숫자를 새로 계산하거나 시간 단위를 바꾸지 않습니다. 천 단위 쉼표를 쓰지 않습니다.",
+    "9. 피부 온도는 체온이 아니라고 밝힙니다. 영어 약어(HRV 등)를 쓰지 않습니다.",
+    "10. '평소와 다른 점'에는 '확인 필요 신호' 사실이 있는 항목만 쓰고, 그 신호 사실 id와 해당 수치 사실 id를 함께 넣습니다. 신호 사실이 없으면 sentences를 빈 배열로 둡니다.",
+    "11. 평소 값이 없는 항목(착용 시간 등)은 평소와 비교하지 않습니다. 항목 이름은 사실에 적힌 그대로 씁니다.",
+  ],
 };
 
 export function buildMessages(kind: DraftKind, sectionTitles: string[], facts: readonly ProviderRecord[]) {
@@ -51,6 +63,7 @@ export function buildMessages(kind: DraftKind, sectionTitles: string[], facts: r
     "4. 대상자에게 불리한 낙인 표현을 쓰지 않습니다. 객관적이고 중립적인 공공 행정 문체(~습니다)로 씁니다.",
     "5. 한국어로만 씁니다. 숫자는 사실에 적힌 그대로 아라비아 숫자로 씁니다.",
     "6. 섹션 제목은 주어진 것을 그대로 쓰고 순서를 바꾸지 않습니다. 근거가 없는 섹션은 sentences를 빈 배열로 둡니다.",
+    ...(KIND_RULES[kind] ?? []),
     '출력은 JSON 하나만: {"sections":[{"title":"섹션 제목","sentences":[{"text":"문장","factIds":["F1"]}]}]}',
   ].join("\n");
   const user = [

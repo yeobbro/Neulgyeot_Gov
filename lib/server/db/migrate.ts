@@ -9,8 +9,9 @@ import * as m007 from "./migrations/007_wearables";
 import * as m008 from "./migrations/008_control";
 import * as m009 from "./migrations/009_device_profiles";
 import * as m010 from "./migrations/010_field_visits";
+import * as m011 from "./migrations/011_morning_check";
 
-export const migrations = [m001, m002, m003, m004, m005, m006, m007, m008, m009, m010];
+export const migrations = [m001, m002, m003, m004, m005, m006, m007, m008, m009, m010, m011];
 
 export async function applyMigrations(db: Db): Promise<string[]> {
   await db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);

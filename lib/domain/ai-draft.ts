@@ -31,6 +31,11 @@ export const FORBIDDEN_PATTERNS: RegExp[] = [
   /예후/,
   /(치매|우울증|파킨슨)(으로|이)\s*(보|추정|의심)/,
   /고집|비협조적|문제\s*노인/,
+  // health interpretation (wearable summaries are compared with the person's usual pattern, never read medically)
+  /발열|고열|미열|감염/,
+  /(질환|질병|병)(이|을|으로|에)\s*(있|의심|걸|보|추정)/,
+  /(건강|상태)(이|가)\s*(나빠|악화)|악화(되|됐|된|하)/,
+  /이상\s*(소견|징후)/,
 ];
 
 export function verifyDraft(content: DraftContent, facts: Fact[]): { ok: boolean; problems: string[] } {
