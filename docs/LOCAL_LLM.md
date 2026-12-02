@@ -1,6 +1,6 @@
 # 로컬 LLM 연동 (지자체용)
 
-기관 안에서 돌아가는 LLM으로 AI 초안 3종(연계 요약 `referral_summary`, 사회복지 소견 `social_opinion`, 사례회의 브리프 `meeting_brief`)을 다듬습니다.
+기관 안에서 돌아가는 LLM으로 AI 초안 4종(연계 요약 `referral_summary`, 사회복지 소견 `social_opinion`, 사례회의 브리프 `meeting_brief`, 아침 안부 요약 `morning_check` — [상세](MORNING_CHECK_AI.md))을 다듬습니다.
 외부 클라우드 LLM으로 보내는 경로는 없습니다.
 
 ## 1. 동작 방식

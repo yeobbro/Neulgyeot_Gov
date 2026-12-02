@@ -179,10 +179,13 @@ export class AIIntelligenceProvider implements AIProvider {
   }
 
   async proposeDraft(input: { tenantId: string; kind: DraftKind; sectionTitles: string[]; facts: readonly ProviderRecord[]; traceId: string }): Promise<ProviderDraft> {
-    const req = summarizeRequestSchema.parse({
+    // contract v1.1 knows only the first three kinds; anything else is refused here, before any network call
+    const reqParsed = summarizeRequestSchema.safeParse({
       data_class: "synthetic", task_kind: input.kind, sections: input.sectionTitles,
       records: input.facts.map((f) => ({ id: f.id, text: f.text, kind: "structured" })), allow_free_text: false,
     });
+    if (!reqParsed.success) throw new ProviderUnavailable("invalid_request", "AI 계약에 없는 요청입니다.");
+    const req = reqParsed.data;
     const parsed = summarizeResponseSchema.safeParse(await this.post("/ai/v1/summarize", input.tenantId, input.traceId, req));
     if (!parsed.success) throw new ProviderUnavailable("invalid_response", "AI 응답 형식 오류");
     const r = parsed.data;
@@ -226,7 +229,8 @@ function datesIn(t: string): { y: number | null; m: number; d: number }[] {
  *  - every number must occur in ONE single cited fact (no mixing digits from different facts)
  *  - every date must equal a date in the cited facts as a (year, month, day) tuple (no swapped day/month)
  *  - number words with counters ("다섯 번") are refused because they cannot be checked
- *  - the sentence must be Korean (Hangul-dominant; no Han/Kana; little Latin) */
+ *  - the sentence must be Korean (Hangul-dominant; no Han/Kana; little Latin)
+ *  - "○○ 지수" names must appear in the cited facts; "평소" comparisons need a usual value in the cited facts */
 export function sentenceEvidenceProblems(raw: string, cited: Fact[]): string[] {
   const problems: string[] = [];
   const text = raw.normalize("NFKC");
@@ -249,6 +253,13 @@ export function sentenceEvidenceProblems(raw: string, cited: Fact[]): string[] {
     if (!ok) problems.push(`근거와 다른 날짜 ${dt.y ?? ""}${dt.y ? "-" : ""}${dt.m}-${dt.d}`);
   }
   if (NUMBER_WORD.test(text)) problems.push("숫자를 글자로 쓴 표현(검증 불가)");
+  // named indices ("활력 지수") must be named exactly as in the cited facts (a misspelt name is a different metric)
+  for (const m of text.matchAll(/([가-힣]{1,6})\s*지수/g)) {
+    const name = m[1].replace(/(은|는|이|가|의)$/, "");
+    if (!facts.some((ft) => ft.includes(`${m[1]} 지수`) || ft.includes(`${m[1]}지수`) || ft.includes(`${name} 지수`))) problems.push(`근거에 없는 지표 이름 ${m[1]} 지수`);
+  }
+  // a comparison with the usual pattern needs a usual value in the cited facts
+  if (/평소/.test(text) && !facts.some((ft) => /평소[^,()]{0,8}\d/.test(ft))) problems.push("근거에 없는 평소 비교");
   const hangul = (text.match(HANGUL) ?? []).length;
   const han = (text.match(HAN) ?? []).length;
   const latin = (text.match(LATIN_WORD) ?? []).join("").length;
@@ -257,6 +268,16 @@ export function sentenceEvidenceProblems(raw: string, cited: Fact[]): string[] {
 }
 
 /* --------------------------------------------------------------------------------------- composition */
+/**
+ * Per-kind section rules, enforced on every AI sentence (the prompt asks for the same, but only this is trusted):
+ *  - ruleOnly: the section is never sent to the provider and always keeps the rule sentences (policy wording)
+ *  - mustCite: every AI sentence in the section must cite at least one fact of this source type
+ */
+export const SECTION_POLICY: Partial<Record<DraftKind, Record<string, { ruleOnly?: true; mustCite?: string }>>> = {
+  // "different from usual" is decided by the signal rules, not by the model; what to do today is fixed guidance
+  morning_check: { "평소와 다른 점": { mustCite: "wearable_signal" }, "오늘 확인할 일": { ruleOnly: true } },
+};
+
 export type ComposedDraft = {
   content: DraftContent;
   engine: DraftEngine;
@@ -297,7 +318,9 @@ export async function composeDraft(args: {
 
   let proposal: ProviderDraft;
   try {
-    proposal = await args.provider.proposeDraft({ tenantId: args.tenantId, kind: args.kind, sectionTitles: args.ruleDraft.sections.map((s) => s.title), facts: sendable, traceId });
+    const policy = SECTION_POLICY[args.kind] ?? {};
+    const titles = args.ruleDraft.sections.map((s) => s.title).filter((t) => !policy[t]?.ruleOnly);
+    proposal = await args.provider.proposeDraft({ tenantId: args.tenantId, kind: args.kind, sectionTitles: titles, facts: sendable, traceId });
   } catch (e) {
     return { ...base, fallbackReason: e instanceof ProviderUnavailable ? e.code : "provider_error" };
   }
@@ -305,13 +328,17 @@ export async function composeDraft(args: {
   const sentIds = new Set(sendable.map((f) => f.id));
   const byId = new Map(args.facts.map((f) => [f.id, f]));
   const rejected: string[] = [];
+  const policy = SECTION_POLICY[args.kind] ?? {};
   const sections = args.ruleDraft.sections.map((rs, si) => {
+    const rule = policy[rs.title];
+    if (rule?.ruleOnly) return { ...rs, engine: "rules" as const };
     const ai = proposal.sections.find((s) => s.title === rs.title);
     const keep = (ai?.sentences ?? []).filter((sen, k) => {
       const tag = `${si + 1}-${k + 1}`;
       if (!sen.factIds.length || sen.factIds.length > 8) return rejected.push(`${tag}: 근거 개수 오류`), false;
       const notSent = sen.factIds.filter((f) => !sentIds.has(f));
       if (notSent.length) return rejected.push(`${tag}: 요청에 없던 근거 ${notSent.join(",")}`), false;
+      if (rule?.mustCite && !sen.factIds.some((f) => byId.get(f)?.sourceType === rule.mustCite)) return rejected.push(`${tag}: 이 섹션에 필요한 근거(${rule.mustCite}) 없음`), false;
       const v = verifyDraft({ sections: [{ title: rs.title, sentences: [sen] }] }, args.facts);
       if (!v.ok) return rejected.push(`${tag}: ${v.problems.join("; ")}`), false;
       const ev = sentenceEvidenceProblems(sen.text, sen.factIds.map((f) => byId.get(f)!));

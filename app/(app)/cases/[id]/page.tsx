@@ -58,6 +58,8 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
       const [s] = await tx.query<{ ai_enabled: boolean }>(`SELECT ai_enabled FROM tenant_settings WHERE tenant_id = $1`, [actor.tenantId]);
       out.groups = await listDraftGroups(tx, { caseId: id }); // read access checked by getCase above
       out.aiEnabled = Boolean(s?.ai_enabled);
+      // 아침 안부 요약 only for recipients with an active wearable device
+      out.hasWearable = (await tx.query(`SELECT 1 FROM wearable_devices WHERE case_id = $1 AND status = 'active' LIMIT 1`, [id])).length > 0;
     }
     return out;
   }, { roles: ["municipal_admin", "case_manager"] });
@@ -348,7 +350,7 @@ export default async function CaseDetail({ params, searchParams }: { params: Pro
 
       {tab === "ai" && (
         <Panel title="AI 행정 업무 보조" id="ai-panel">
-          <AiDraftPanel target={{ caseId: id }} kinds={["social_opinion", "meeting_brief"]} groups={data.groups as any} canWrite={canWrite} aiEnabled={Boolean(data.aiEnabled)} />
+          <AiDraftPanel target={{ caseId: id }} kinds={data.hasWearable ? ["morning_check", "social_opinion", "meeting_brief"] : ["social_opinion", "meeting_brief"]} groups={data.groups as any} canWrite={canWrite} aiEnabled={Boolean(data.aiEnabled)} />
         </Panel>
       )}
     </>

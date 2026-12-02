@@ -169,7 +169,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
         </div>
         {o.morning.length === 0 ? <Empty>일 요약 기기 착용자가 없습니다.</Empty> : (
           <div className="ctl-scroll" tabIndex={0} role="region" aria-label="표 영역 (가로 스크롤)"><table className="ctl-table" data-testid="morning-summary">
-            <thead><tr><th scope="col">대상자</th><th scope="col">기기</th><th scope="col">요약일</th><th scope="col">활력 지수 (평소)</th><th scope="col">수면 (평소)</th><th scope="col">걸음 (평소)</th><th scope="col">피부 온도</th><th scope="col">확인</th></tr></thead>
+            <thead><tr><th scope="col">대상자</th><th scope="col">기기</th><th scope="col">요약일</th><th scope="col">활력 지수 (평소)</th><th scope="col">수면 (평소)</th><th scope="col">걸음 (평소)</th><th scope="col">피부 온도</th><th scope="col">확인</th><th scope="col">요약 초안</th></tr></thead>
             <tbody>
               {o.morning.map((m) => {
                 const low = m.vitality != null && m.vitalityUsual != null && m.vitalityUsual - m.vitality >= 10;
@@ -184,6 +184,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
                     <td>{m.steps?.toLocaleString("ko-KR") ?? "—"} <small className="muted">({m.stepsUsual?.toLocaleString("ko-KR") ?? "—"})</small></td>
                     <td className={m.skinTempDeviationC != null && m.skinTempDeviationC >= 1 ? "amber" : ""}>{m.skinTempDeviationC != null ? `${m.skinTempDeviationC > 0 ? "+" : ""}${m.skinTempDeviationC.toFixed(1)}℃` : "—"}</td>
                     <td>{m.openSignals > 0 ? <span className="ctl-chip" style={{ background: SUBJECT_STATUS_CHIP.caution }}>신호 {m.openSignals}건</span> : <span className="muted">평소와 비슷</span>}</td>
+                    <td><Link href={`/cases/${m.caseId}?tab=ai`} aria-label={`${m.name} 아침 안부 요약 초안 만들기`}>초안 ›</Link></td>
                   </tr>
                 );
               })}

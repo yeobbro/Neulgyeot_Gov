@@ -9,6 +9,8 @@ import { z } from "zod";
 import { ANSWER_STATUS_LABEL, ASSESSMENT_DOMAIN_LABEL, SERVICE_REFERRAL_STATUS_LABEL, SERVICE_TYPE_LABEL, TASK_TYPE_LABEL, type AnswerStatus, type AssessmentDomain, type ServiceType } from "../../domain/enums";
 import { renderDraft, verifyDraft, type DraftContent, type Fact } from "../../domain/ai-draft";
 import { matchProviders } from "../../domain/matching";
+import { buildMorningCheck } from "../../domain/morning-check";
+import { baselineFor, type DailySummary, type SignalType, type WearableMetric } from "../../domain/wearable";
 import type { Actor } from "../auth/session";
 import { audit } from "../audit";
 import { assertCaseRead, assertCaseWrite, isStaff } from "../authz";
@@ -18,7 +20,8 @@ import { conflict, forbidden, invalid, notFound } from "../errors";
 import { rateLimit } from "../http";
 import { assertReferralWrite, getReferral } from "./referrals";
 
-export type DraftKind = "referral_summary" | "social_opinion" | "meeting_brief";
+export const DRAFT_KINDS = ["referral_summary", "social_opinion", "meeting_brief", "morning_check"] as const;
+export type DraftKind = (typeof DRAFT_KINDS)[number];
 
 /**
  * External LLM calls are deliberately disabled until the dedicated Neulgyeot
@@ -175,6 +178,37 @@ async function ruleMeetingBrief(tx: Db, actor: Actor, caseId: string) {
   return { fb, content };
 }
 
+/**
+ * 아침 안부 요약: the latest daily wearable summary vs the person's own 14-day baseline, open signals, and what to
+ * check today. Only metrics in the ACTIVE wearable consent are turned into facts; with no active consent, no numbers.
+ */
+async function ruleMorningCheck(tx: Db, actor: Actor, caseId: string) {
+  await assertCaseRead(tx, actor, caseId);
+  const fb = new FactBook();
+  const [consent] = await tx.query<{ metrics: WearableMetric[] }>(
+    `SELECT metrics FROM wearable_consents WHERE case_id = $1 AND status = 'active' ORDER BY consent_recorded_at DESC LIMIT 1`, [caseId]);
+  const [device] = await tx.query<{ id: string; last_daily: string | null }>(
+    `SELECT d.id, (SELECT to_char(max(summary_date), 'YYYY-MM-DD') FROM wearable_daily_summaries s WHERE s.device_id = d.id) AS last_daily
+       FROM wearable_devices d WHERE d.case_id = $1 AND d.status = 'active' ORDER BY d.created_at DESC LIMIT 1`, [caseId]);
+  const [{ today }] = await tx.query<{ today: string }>(`SELECT to_char((now() AT TIME ZONE 'Asia/Seoul')::date, 'YYYY-MM-DD') AS today`);
+  const rows = device ? await tx.query<DailySummary & { id: string }>(
+    `SELECT id, to_char(summary_date, 'YYYY-MM-DD') AS date, wear_minutes AS "wearMinutes", steps, sleep_minutes AS "sleepMinutes",
+            resting_heart_rate AS "restingHeartRate", hrv_rmssd AS "hrvRmssd", skin_temp_dev_c AS "skinTempDeviationC", vitality_score AS "vitalityScore"
+       FROM wearable_daily_summaries WHERE device_id = $1 AND summary_date >= (now() AT TIME ZONE 'Asia/Seoul')::date - 16 ORDER BY summary_date`, [device.id]) : [];
+  const day = rows[rows.length - 1] ?? null;
+  const signals = await tx.query<{ id: string; type: SignalType; date: string }>(
+    `SELECT id, signal_type AS type, to_char(signal_date, 'YYYY-MM-DD') AS date FROM wearable_signals WHERE case_id = $1 AND status = 'open' ORDER BY signal_date DESC, signal_type`, [caseId]);
+  const content = buildMorningCheck({
+    consentMetrics: consent?.metrics ?? null,
+    day: day && { ...day, skinTempDeviationC: day.skinTempDeviationC == null ? null : Number(day.skinTempDeviationC) },
+    baseline: day ? baselineFor(rows, day.date) : null,
+    signals: consent ? signals : [],
+    device: device ? { id: device.id, lastDailyAt: device.last_daily } : null,
+    today,
+  }, (text, t, id, field) => fb.add(text, t, id, field));
+  return { fb, content };
+}
+
 /* ------------------------------ AI providers ------------------------------ */
 // The former direct call to an external LLM API (llmRewrite) was removed: it was unreachable because
 // llmAvailable() returns false, and it sent unescaped fact text to an external service. AI proposals now go
@@ -185,7 +219,7 @@ async function ruleMeetingBrief(tx: Db, actor: Actor, caseId: string) {
 /** A draft has exactly ONE target, fixed by its kind: referral_summary → referralId only; the others → caseId only.
  * Allowing both let a user attach a case they can write to a referral they can only read (and so approve it). */
 export const generateBody = z
-  .object({ kind: z.enum(["referral_summary", "social_opinion", "meeting_brief"]), caseId: z.string().min(1).optional(), referralId: z.string().min(1).optional() })
+  .object({ kind: z.enum(DRAFT_KINDS), caseId: z.string().min(1).optional(), referralId: z.string().min(1).optional() })
   .refine((b) => (b.kind === "referral_summary" ? Boolean(b.referralId) && !b.caseId : Boolean(b.caseId) && !b.referralId), {
     message: "초안 종류에 맞는 대상 하나만 지정해야 합니다 (연계 요약: referralId, 그 외: caseId).",
   });
@@ -203,7 +237,7 @@ export async function buildDraft(tx: Db, actor: Actor, b: z.infer<typeof generat
     built = await ruleReferralSummary(tx, actor, b.referralId);
   } else {
     if (!b.caseId) throw invalid("caseId가 필요합니다.");
-    built = b.kind === "social_opinion" ? await ruleSocialOpinion(tx, actor, b.caseId) : await ruleMeetingBrief(tx, actor, b.caseId);
+    built = b.kind === "social_opinion" ? await ruleSocialOpinion(tx, actor, b.caseId) : b.kind === "morning_check" ? await ruleMorningCheck(tx, actor, b.caseId) : await ruleMeetingBrief(tx, actor, b.caseId);
   }
   return { facts: built.fb.facts, content: built.content };
 }
@@ -301,7 +335,7 @@ export async function reviewDraft(tx: Db, actor: Actor, draftId: string, b: z.in
   const status = b.action === "approve" ? "approved" : "discarded";
   // only an APPROVED draft can become an official case record
   if (b.action === "approve" && b.saveAsRecord && d.case_id) {
-    const body = `[검토 승인된 ${d.kind === "social_opinion" ? "사회복지 종합 소견" : "회의 자료"} — 담당자 확인]\n${b.editedText ?? d.content.text}`.slice(0, 4000);
+    const body = `[검토 승인된 ${d.kind === "social_opinion" ? "사회복지 종합 소견" : d.kind === "morning_check" ? "아침 안부 요약" : "회의 자료"} — 담당자 확인]\n${b.editedText ?? d.content.text}`.slice(0, 4000);
     await tx.query(`INSERT INTO case_records (id, tenant_id, case_id, record_type, body, occurred_at, author_id) VALUES ($1,$2,$3,'note',$4,now(),$5)`, [newId("rec"), actor.tenantId, d.case_id, body, actor.id]);
   }
   await audit(tx, actor, b.action === "approve" ? "ai.approve" : "ai.discard", { type: "ai_draft", id: draftId }, "success", {

@@ -24,7 +24,7 @@ export type DraftGroup = {
   comparison: { ruleDraftId: string; aiDraftId: string; result: { sections: { title: string; rule: Sent[]; ai: Sent[]; aiEngine: string | null }[]; summary: { same: number; aiOnly: number; ruleOnly: number } } } | null;
 };
 
-const KIND_LABEL: Record<string, string> = { referral_summary: "연계 신청 요약", social_opinion: "사회복지 종합 소견서 초안", meeting_brief: "회의 자료·사례 요약" };
+const KIND_LABEL: Record<string, string> = { referral_summary: "연계 신청 요약", social_opinion: "사회복지 종합 소견서 초안", meeting_brief: "회의 자료·사례 요약", morning_check: "아침 안부 요약" };
 const STATUS_LABEL: Record<string, string> = { draft: "검토 전 초안", approved: "담당자 승인", discarded: "폐기" };
 const JOB_LABEL: Record<Job["status"], [string, string]> = {
   pending: ["AI 초안 대기 중", "b-amber"], processing: ["AI 초안 생성 중", "b-blue"], completed: ["AI 초안 생성 완료", "b-green"],
