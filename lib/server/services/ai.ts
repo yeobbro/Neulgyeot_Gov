@@ -245,6 +245,16 @@ export async function buildDraft(tx: Db, actor: Actor, b: z.infer<typeof generat
 export async function generateDraft(tx: Db, actor: Actor, b: z.infer<typeof generateBody>) {
   if (!isStaff(actor)) throw forbidden();
   rateLimit(`ai:${actor.id}`, 20, 60_000);
+  return storeRuleDraft(tx, actor, b);
+}
+
+/**
+ * Builds, verifies and stores a rule draft as `actor` (read authorisation checked in buildDraft). No rate limit:
+ * callers are the request route above (rate-limited) and the morning batch (one draft per case per day).
+ * `origin` marks drafts the system prepared on the actor's behalf (shown in the review panel and the audit log).
+ */
+export async function storeRuleDraft(tx: Db, actor: Actor, b: z.infer<typeof generateBody>, o: { origin?: "morning_batch"; auditActor?: Actor | null } = {}) {
+  if (!isStaff(actor)) throw forbidden();
   const built = await buildDraft(tx, actor, b);
   // Rule engine only: external/remote inference stays disabled in this route (llmAvailable() === false).
   const content = built.content;
@@ -252,7 +262,7 @@ export async function generateDraft(tx: Db, actor: Actor, b: z.infer<typeof gene
   const check = verifyDraft(content, built.facts);
   if (!check.ok) throw invalid("초안 검증에 실패했습니다.", { problems: check.problems });
   const id = newId("aid");
-  const stored = { ...content, facts: built.facts, text: renderDraft(content) };
+  const stored = { ...content, facts: built.facts, text: renderDraft(content), ...(o.origin ? { origin: o.origin } : {}) };
   // a rule draft is the root of its own review group (AI proposals made from it join this group)
   await tx.query(`INSERT INTO ai_drafts (id, tenant_id, case_id, referral_id, kind, engine, status, content, created_by, draft_group_id) VALUES ($1,$2,$3,$4,$5,$6,'draft',$7,$8,$1)`, [
     id, actor.tenantId, b.kind === "referral_summary" ? null : b.caseId!, b.kind === "referral_summary" ? b.referralId! : null, b.kind, engine, JSON.stringify(stored), actor.id,
@@ -266,7 +276,9 @@ export async function generateDraft(tx: Db, actor: Actor, b: z.infer<typeof gene
         await tx.query(`INSERT INTO ai_source_references (id, tenant_id, draft_id, sentence_index, source_type, source_id, field) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [newId("asr"), actor.tenantId, id, si, f.sourceType, f.sourceId, f.field]);
       }
     }
-  await audit(tx, actor, "ai.generate", { type: "ai_draft", id }, "success", { kind: b.kind, engine, facts: built.facts.length });
+  await audit(tx, o.auditActor === undefined ? actor : o.auditActor, "ai.generate", { type: "ai_draft", id }, "success", {
+    kind: b.kind, engine, facts: built.facts.length, ...(o.origin ? { origin: o.origin, onBehalfOf: actor.id } : {}),
+  }, actor.tenantId);
   return { id, engine, ...stored };
 }
 

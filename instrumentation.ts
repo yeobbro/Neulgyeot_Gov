@@ -6,14 +6,31 @@
  *   AI_INPROCESS_WORKER=true AI_PROVIDER=local_llm LOCAL_LLM_MODEL=qwen2.5:7b
  * and the Next.js server polls the job queue itself. No HTTP endpoint runs jobs.
  *
+ * MORNING_BATCH_AT=07:00 additionally prepares 아침 안부 요약 drafts daily (lib/server/ai/morning-batch.ts).
+ *
  * Refused on Vercel/serverless (no long-running process) and in production unless DEMO_MODE=true.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  if (process.env.AI_INPROCESS_WORKER !== "true") return;
   const log = (event: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...data }));
+  const wantWorker = process.env.AI_INPROCESS_WORKER === "true";
+  const wantMorning = Boolean(process.env.MORNING_BATCH_AT);
+  if (!wantWorker && !wantMorning) return;
   if (process.env.VERCEL) return log("inprocess_worker_refused", { reason: "serverless" });
   if (process.env.NODE_ENV === "production" && process.env.DEMO_MODE !== "true") return log("inprocess_worker_refused", { reason: "production_without_demo_mode" });
+
+  // 아침 안부 요약 batch (rule drafts; AI jobs too when the tenant switch is on). MORNING_BATCH_AT=07:00 (KST).
+  // Runs once right away if today's time has passed, so a demo started later in the day has drafts ready.
+  if (wantMorning) {
+    const { MorningScheduler } = await import("./lib/server/ai/morning-batch");
+    const { getDb } = await import("./lib/server/db/client");
+    try {
+      new MorningScheduler({ db: await getDb(), at: process.env.MORNING_BATCH_AT!, log: (event, data) => log(event, data) }).start();
+    } catch (e) {
+      log("morning_batch_refused", { reason: e instanceof Error ? e.message : "invalid_config" });
+    }
+  }
+  if (!wantWorker) return;
 
   const { providerFromEnv } = await import("./lib/server/ai/provider");
   const { AiWorker } = await import("./lib/server/ai/worker");

@@ -176,6 +176,19 @@ export async function controlOverview(tx: Db, actor: Actor, now = new Date(), op
     `SELECT case_id, to_char(summary_date, 'YYYY-MM-DD') AS date, wear_minutes AS "wearMinutes", steps, sleep_minutes AS "sleepMinutes",
             resting_heart_rate AS "restingHeartRate", hrv_rmssd AS "hrvRmssd", skin_temp_dev_c AS "skinTempDeviationC", stress_index AS "stressIndex", vitality_score AS "vitalityScore"
        FROM wearable_daily_summaries WHERE case_id = ANY($1) AND summary_date >= current_date - 15 ORDER BY summary_date`, [dailyIds]) : [];
+  // today's (KST) morning_check rule draft per wearer: prepared by the morning batch or made by hand
+  const todays = dailyIds.length ? await tx.query<{ case_id: string; id: string; status: string; origin: string | null; has_ai: boolean; approved: boolean }>(
+    `SELECT DISTINCT ON (a.case_id) a.case_id, a.id, a.status, a.content->>'origin' AS origin,
+            EXISTS (SELECT 1 FROM ai_drafts x WHERE x.draft_group_id = a.id AND x.engine <> 'rules') AS has_ai,
+            EXISTS (SELECT 1 FROM ai_drafts x WHERE x.draft_group_id = a.id AND x.status = 'approved') AS approved
+       FROM ai_drafts a
+      WHERE a.case_id = ANY($1) AND a.kind = 'morning_check' AND a.draft_group_id = a.id
+        AND (a.created_at AT TIME ZONE 'Asia/Seoul')::date = (now() AT TIME ZONE 'Asia/Seoul')::date
+      ORDER BY a.case_id, a.created_at DESC`, [dailyIds]) : [];
+  const todayDraft = new Map(todays.map((d) => [d.case_id, {
+    id: d.id, state: (d.approved ? "approved" : d.status === "discarded" ? "discarded" : "ready") as "approved" | "discarded" | "ready",
+    auto: d.origin === "morning_batch", ai: d.has_ai,
+  }]));
   const morning = dailyIds.map((id) => {
     const s = subjectOf.get(id)!;
     const rows = history.filter((h) => h.case_id === id);
@@ -186,6 +199,7 @@ export async function controlOverview(tx: Db, actor: Actor, now = new Date(), op
       date: last?.date ?? null, vitality: last?.vitalityScore ?? null, vitalityUsual: base?.vitalityScore ?? null,
       sleepMinutes: last?.sleepMinutes ?? null, sleepUsual: base?.sleepMinutes ?? null, steps: last?.steps ?? null, stepsUsual: base?.steps ?? null,
       skinTempDeviationC: last?.skinTempDeviationC ?? null,
+      todayDraft: todayDraft.get(id) ?? null,
     };
   }).sort((a, b) => b.openSignals - a.openSignals || (a.vitality ?? 100) - (b.vitality ?? 100));
 

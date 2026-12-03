@@ -184,7 +184,14 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
                     <td>{m.steps?.toLocaleString("ko-KR") ?? "—"} <small className="muted">({m.stepsUsual?.toLocaleString("ko-KR") ?? "—"})</small></td>
                     <td className={m.skinTempDeviationC != null && m.skinTempDeviationC >= 1 ? "amber" : ""}>{m.skinTempDeviationC != null ? `${m.skinTempDeviationC > 0 ? "+" : ""}${m.skinTempDeviationC.toFixed(1)}℃` : "—"}</td>
                     <td>{m.openSignals > 0 ? <span className="ctl-chip" style={{ background: SUBJECT_STATUS_CHIP.caution }}>신호 {m.openSignals}건</span> : <span className="muted">평소와 비슷</span>}</td>
-                    <td><Link href={`/cases/${m.caseId}?tab=ai`} aria-label={`${m.name} 아침 안부 요약 초안 만들기`}>초안 ›</Link></td>
+                    <td>{m.todayDraft ? (
+                      <Link href={`/cases/${m.caseId}?tab=ai`} aria-label={`${m.name} 오늘 아침 안부 요약 초안 ${m.todayDraft.state === "approved" ? "승인됨" : m.todayDraft.state === "discarded" ? "폐기됨" : "검토하기"}`}>
+                        {m.todayDraft.state === "approved" ? "승인됨" : m.todayDraft.state === "discarded" ? "폐기됨" : "검토 대기"} ›
+                      </Link>
+                    ) : (
+                      <Link href={`/cases/${m.caseId}?tab=ai`} aria-label={`${m.name} 아침 안부 요약 초안 만들기`}>만들기 ›</Link>
+                    )}
+                    {m.todayDraft && <small className="muted" style={{ display: "block" }}>{m.todayDraft.auto ? "자동 준비" : "직접 생성"}{m.todayDraft.ai ? " · AI 제안 있음" : ""}</small>}</td>
                   </tr>
                 );
               })}

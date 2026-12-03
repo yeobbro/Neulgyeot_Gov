@@ -10,12 +10,14 @@
  *   LOCAL_LLM_MODEL=qwen2.5:7b npx tsx scripts/ai-worker.mts
  *
  * Optional: AI_WORKER_ID, AI_WORKER_POLL_MS (5000), AI_WORKER_LEASE_SECONDS (600), AI_WORKER_JOB_TIMEOUT_MS (300000),
- * AI_WORKER_SHUTDOWN_GRACE_MS (30000), AI_WORKER_HEALTH_PORT (health JSON on 127.0.0.1 only).
+ * AI_WORKER_SHUTDOWN_GRACE_MS (30000), AI_WORKER_HEALTH_PORT (health JSON on 127.0.0.1 only),
+ * MORNING_BATCH_AT (e.g. 07:00 KST: prepare 아침 안부 요약 drafts daily; see lib/server/ai/morning-batch.ts).
  * Logs are JSON lines with ids, codes and counts only — never content, tokens or connection strings.
  */
 import { createServer } from "node:http";
 import { openDb } from "../lib/server/db/client";
 import { providerFromEnv } from "../lib/server/ai/provider";
+import { MorningScheduler } from "../lib/server/ai/morning-batch";
 import { AiWorker } from "../lib/server/ai/worker";
 
 const env = process.env;
@@ -46,6 +48,15 @@ const lease = num(env.AI_WORKER_LEASE_SECONDS, 600, 30, 3600) * 1000;
 const jobTimeout = num(env.AI_WORKER_JOB_TIMEOUT_MS, 300_000, 1000, 1_800_000);
 if (lease <= jobTimeout) fail("AI_WORKER_LEASE_SECONDS must exceed the job timeout, otherwise another worker could take over a running job");
 worker.start();
+const jsonLog = (event: string, data: Record<string, unknown>) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...data }));
+let morning: MorningScheduler | null = null;
+if (env.MORNING_BATCH_AT) {
+  try {
+    morning = new MorningScheduler({ db, at: env.MORNING_BATCH_AT, log: jsonLog }).start();
+  } catch (e) {
+    fail(e instanceof Error ? e.message : "invalid MORNING_BATCH_AT");
+  }
+}
 
 let health: ReturnType<typeof createServer> | null = null;
 if (env.AI_WORKER_HEALTH_PORT) {
@@ -61,6 +72,7 @@ const shutdown = async (signal: string) => {
   if (stopping) return;
   stopping = true;
   console.log(JSON.stringify({ at: new Date().toISOString(), event: "signal", signal }));
+  await morning?.stop();
   await worker.stop(num(env.AI_WORKER_SHUTDOWN_GRACE_MS, 30_000, 0, 600_000));
   health?.close();
   await db.close();
