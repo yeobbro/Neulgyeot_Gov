@@ -8,6 +8,8 @@ type Fact = { id: string; text: string; sourceType: string; sourceId: string; fi
 type Content = {
   sections: { title: string; sentences: { text: string; factIds: string[] }[] }[]; facts: Fact[]; text: string;
   ai?: { sectionEngines?: string[]; model?: string | null; promptVersion?: string | null };
+  /** "morning_batch": prepared by the system on the case worker's behalf (아침 자동 준비) */
+  origin?: string;
 };
 type Draft = {
   id: string; kind: string; engine: string; status: string; selection_status: string; created_at: string; selected_at: string | null; reviewed_at: string | null;
@@ -98,7 +100,10 @@ function DraftGroupView({ g, target, canWrite, aiEnabled }: { g: DraftGroup; tar
   return (
     <article className="ai-box" aria-label={`${KIND_LABEL[g.kind]} 초안 그룹`} data-testid={`ai-group-${g.groupId}`}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <span className="ai-label">AI 보조 초안 · {KIND_LABEL[g.kind]} · {fmtDateTime(root.created_at)}</span>
+        <span className="ai-label">
+          AI 보조 초안 · {KIND_LABEL[g.kind]} · {fmtDateTime(root.created_at)}
+          {root.content.origin === "morning_batch" && <span className="badge b-gray" style={{ marginLeft: 6 }} title="매일 아침 시스템이 담당자 대신 미리 만든 규칙 기반 초안입니다. 검토·승인은 담당자가 합니다.">아침 자동 준비</span>}
+        </span>
         <span className={`badge ${groupBadge[1]}`}>{groupBadge[0]}</span>
       </div>
 
