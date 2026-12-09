@@ -4,6 +4,7 @@ import { verifyPassword } from "../auth/password";
 import { createSessionToken, demoLoginEnabled, loadActor, type Actor } from "../auth/session";
 import { audit } from "../audit";
 import { withTenant, type Db } from "../db/client";
+import { OTHER_TENANT } from "../db/seed";
 import { AppError } from "../errors";
 
 export const loginBody = z.object({ email: z.string().trim().toLowerCase().email().max(120), password: z.string().min(1).max(200) });
@@ -63,12 +64,19 @@ export async function demoLogin(db: Db, body: z.infer<typeof demoLoginBody>) {
   return finish(db, u, "demo");
 }
 
+/**
+ * Accounts offered on /login. Internal test accounts stay seeded and can still sign in through
+ * /api/auth/demo-login (the isolation and inactive-login tests use them), but are not shown:
+ * - the isolation-test tenant (OTHER_TENANT) is not a demo municipality;
+ * - inactive accounts exist only to prove that sign-in is refused.
+ */
 export async function listDemoAccounts(db: Db) {
   if (!demoLoginEnabled()) return [];
   return db.query<{ id: string; display_name: string; email: string; tenant_name: string; org: string; roles: Role[]; is_active: boolean }>(
     `SELECT u.id, u.display_name, u.email, t.name AS tenant_name, o.name AS org, array_agg(r.role ORDER BY r.role) AS roles, u.is_active
        FROM users u JOIN tenants t ON t.id = u.tenant_id JOIN organizations o ON o.id = u.organization_id JOIN user_roles r ON r.user_id = u.id
-      WHERE u.is_demo_account GROUP BY u.id, t.name, o.name ORDER BY t.name, u.id`,
+      WHERE u.is_demo_account AND u.is_active AND u.tenant_id <> $1 GROUP BY u.id, t.name, o.name ORDER BY t.name, u.id`,
+    [OTHER_TENANT],
   );
 }
 
