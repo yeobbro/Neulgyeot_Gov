@@ -5,6 +5,7 @@ import { applyMigrations, migrations, rollbackAll } from "../../lib/server/db/mi
 import { TENANT_TABLES } from "../../lib/server/db/migrations/002_rls";
 import * as m005 from "../../lib/server/db/migrations/005_ai_jobs";
 import * as m006 from "../../lib/server/db/migrations/006_ai_draft_review";
+import * as m011 from "../../lib/server/db/migrations/011_morning_check";
 import { seed } from "../../lib/server/db/seed";
 import { asAdmin, createTestDb, SKIP } from "./pg-helpers";
 
@@ -87,7 +88,7 @@ test("006 on legacy data: backfill, split double approvals, NOT VALID one-target
     await ins("aid_lg_open", { status: "draft" });
     await ins("aid_lg_dual", { status: "draft", kind: "social_opinion", caseId: "case_3", referralId: "ir_2" }); // legacy: both targets
 
-    assert.deepEqual(await applyMigrations(t.db), ["006_ai_draft_review"]);
+    assert.deepEqual(await applyMigrations(t.db), ["006_ai_draft_review", "007_wearables", "008_control", "009_device_profiles", "010_field_visits", "011_morning_check"]);
     const rows = Object.fromEntries((await t.db.query<{ id: string; draft_group_id: string; status: string; selection_status: string }>(
       `SELECT id, draft_group_id, status, selection_status FROM ai_drafts WHERE id LIKE 'aid_lg_%'`)).map((r) => [r.id, r]));
     assert.equal(rows.aid_lg_root.draft_group_id, "aid_lg_root");
@@ -118,6 +119,16 @@ test("006 on legacy data: backfill, split double approvals, NOT VALID one-target
     assert.equal(still.r, "ai_jobs", "the failed down was atomic");
     await t.db.exec(m006.up);
     await asAdmin(t.name, async (a) => assert.equal((await a.query(`SELECT count(*)::int AS n FROM ai_drafts WHERE id LIKE 'aid_lg_%'`)).rows[0].n, 5, "no row lost"));
+
+    // 011: morning_check accepted after up; down removes only morning-check drafts and restores the old kind list
+    await t.db.query(`INSERT INTO ai_drafts (id, tenant_id, case_id, kind, engine, status, content, created_by, draft_group_id)
+      VALUES ('aid_mc_1','tn_gaon','case_3','morning_check','rules','draft','{}','usr_gaon_cm1','aid_mc_1')`);
+    await t.db.exec(m011.down);
+    const [left] = await t.db.query<{ mc: number; lg: number }>(`SELECT count(*) FILTER (WHERE id = 'aid_mc_1')::int AS mc, count(*) FILTER (WHERE id LIKE 'aid_lg_%')::int AS lg FROM ai_drafts`);
+    assert.deepEqual([left.mc, left.lg], [0, 5]);
+    await assert.rejects(t.db.query(`INSERT INTO ai_drafts (id, tenant_id, case_id, kind, engine, status, content, created_by, draft_group_id)
+      VALUES ('aid_mc_2','tn_gaon','case_3','morning_check','rules','draft','{}','usr_gaon_cm1','aid_mc_2')`), /ai_drafts_kind_check/);
+    await t.db.exec(m011.up);
   } finally {
     await t.drop();
   }

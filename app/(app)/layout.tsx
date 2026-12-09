@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { actor, counts } = await withPage(async (tx, actor) => {
     const isStaff = actor.roles.includes("municipal_admin") || actor.roles.includes("case_manager");
-    let counts = { referrals: 0, tasks: 0, provider: 0 };
+    let counts = { referrals: 0, tasks: 0, provider: 0, dispatches: 0 };
     if (isStaff) {
       const [r] = await tx.query<{ n: number }>(
         actor.roles.includes("municipal_admin")
@@ -20,7 +20,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         actor.roles.includes("municipal_admin") ? [] : [actor.id],
       );
       const [t] = await tx.query<{ n: number }>(`SELECT count(*)::int AS n FROM action_tasks WHERE status = 'open' AND assignee_id = $1 AND due_at <= current_date + 1`, [actor.id]);
-      counts = { ...counts, referrals: r?.n ?? 0, tasks: t?.n ?? 0 };
+      const [dp] = await tx.query<{ n: number }>(`SELECT count(*)::int AS n FROM field_dispatches WHERE assignee_id = $1 AND status IN ('requested','accepted','on_site')`, [actor.id]);
+      counts = { ...counts, referrals: r?.n ?? 0, tasks: t?.n ?? 0, dispatches: dp?.n ?? 0 };
     }
     if (actor.providerId) {
       const [p] = await tx.query<{ n: number }>(`SELECT count(*)::int AS n FROM service_referrals WHERE provider_id = $1 AND status = 'REQUESTED'`, [actor.providerId]);
@@ -34,6 +35,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const staff = actor.roles.includes("municipal_admin") || actor.roles.includes("case_manager");
   if (staff) {
     items.push(
+      { href: "/control", label: "통합 관제", group: "업무" },
+      { href: "/field", label: "현장 모바일", count: counts.dispatches, group: "업무" },
       { href: "/dashboard", label: "통합 현황", group: "업무" },
       { href: "/referrals", label: "병원 연계 접수함", count: counts.referrals, group: "업무" },
       { href: "/cases", label: "사례관리", group: "업무" },
@@ -47,7 +50,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   if (actor.roles.includes("municipal_admin") || actor.roles.includes("auditor")) items.push({ href: "/audit", label: "감사 로그", group: "관리" });
   if (actor.roles.includes("municipal_admin")) items.push({ href: "/admin", label: "관리자 설정", group: "관리" });
-  if (actor.roles.includes("service_provider")) items.push({ href: "/provider", label: "의뢰 수신함", count: counts.provider, group: "제공기관" }, { href: "/provider/capacity", label: "수용 현황 등록", group: "제공기관" });
+  if (actor.roles.includes("service_provider")) items.push({ href: "/provider", label: "의뢰 수신함", count: counts.provider, group: "제공기관" }, { href: "/field", label: "오늘 방문 (모바일)", group: "제공기관" }, { href: "/provider/capacity", label: "수용 현황 등록", group: "제공기관" });
 
   const mode = storageMode();
   return (

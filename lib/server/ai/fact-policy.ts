@@ -77,6 +77,12 @@ const RULES: Record<string, Rule> = {
   [key("service_referral", "status")]: { cls: "system" },
   [key("support_plan_item", "service_type")]: { cls: "system" },
   [key("action_task", "status")]: { cls: "system" },
+  // 아침 안부 요약 (morning_check): device-generated numbers formatted by Gov, signal labels, consent/device state
+  ...Object.fromEntries(["summary_date", "wear_minutes", "vitality_score", "sleep_minutes", "steps", "resting_heart_rate", "hrv_rmssd", "skin_temp_dev_c"]
+    .map((f) => [key("wearable_daily_summary", f), { cls: "system" } as Rule])),
+  [key("wearable_signal", "signal_type")]: { cls: "system" },
+  [key("wearable_consent", "status")]: { cls: "system" },
+  [key("wearable_device", "last_daily_at")]: { cls: "system" },
   // short strings from the hospital / staff that are safe only when they are a known label
   [key("referral_payload", "livingNeeds.livingArrangement")]: { cls: "vocab", check: inList(LIVING) },
   [key("referral_payload", "livingNeeds.housingType")]: { cls: "vocab", check: inList(HOUSING) },
