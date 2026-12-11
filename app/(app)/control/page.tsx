@@ -179,7 +179,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
                 return (
                   <tr key={m.caseId} data-testid={`priority-row-${m.caseId}`}>
                     <td>{m.rank}{m.todayCheck && <span className="ctl-chip" style={{ background: SUBJECT_STATUS_CHIP.caution, marginLeft: 6 }}>오늘 먼저</span>}</td>
-                    <td><Link href={`/cases/${m.caseId}?tab=wearable`}>{m.name}</Link> <small className="muted">({m.ageBand ?? "—"}) · {m.region}</small></td>
+                    <td><Link href={`/cases/${m.caseId}?tab=wearable`} style={{ textDecoration: "underline" }}>{m.name}</Link> <small className="muted">({m.ageBand ?? "—"}) · {m.region}</small></td>
                     <td><small>{m.profileLabel}</small></td>
                     <td>{m.date ?? "—"}</td>
                     <td className={low ? "red" : ""}>{m.vitality ?? "—"} <small className="muted">({m.vitalityUsual ?? "—"})</small></td>
