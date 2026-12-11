@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge, Empty } from "@/components/ui";
+import { ConflictList, NextActionCard } from "@/components/WorkAssist";
 import { ControlMap } from "@/components/client/ControlMap";
 import { AlertActions, AutoRefresh, DispatchActions } from "@/components/client/ControlActions";
 import {
@@ -87,6 +88,11 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
         <div className="ctl-kpi"><span className="ic i-teal">🤝</span><div><div className="l">서비스 진행중</div><div className="v">{k.servicesActive}<small>건</small></div></div></div>
         <div className="ctl-kpi"><span className="ic i-blue">🚐</span><div><div className="l">오늘 현장 방문</div><div className="v">{k.visitsToday}<small>건</small></div></div></div>
       </section>
+
+      <div className="wa-row">
+        <NextActionCard actions={o.nextActions} />
+        <ConflictList conflicts={o.conflicts} />
+      </div>
 
       <div className="ctl-main">
         <section className="panel ctl-map-wrap" aria-label="대상자 지도">
