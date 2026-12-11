@@ -432,7 +432,7 @@ async function seedControl(db: Db, T: string) {
     await ins(db, "care_locations", { id: `cloc_${cid}`, tenant_id: T, case_id: cid, label: "거주지 근사 위치 (DEMO · 실제 주소 아님)", latitude: p.lat, longitude: p.lng, recorded_by: worker(rid) });
   }
 
-  type S = { region: string; age: string; device?: "smart_ring" | "smart_watch"; loc?: "fresh" | "stale"; reading?: { hr: number; t?: number; o?: number; ago: number; event?: "sos" | "fall" }; visit?: "in_progress" | "scheduled" | "completed"; sigring?: "drop" | "steady" | "short_sleep" };
+  type S = { region: string; age: string; device?: "smart_ring" | "smart_watch"; loc?: "fresh" | "stale"; reading?: { hr: number; t?: number; o?: number; ago: number; event?: "sos" | "fall" }; visit?: "in_progress" | "scheduled" | "completed"; sigring?: "drop" | "steady" | "withdrawal" };
   const R = ["rg_haesol", "rg_daon", "rg_maru", "rg_saebom"];
   const subjects: S[] = [
     { region: "rg_daon", age: "80대", device: "smart_watch", loc: "fresh", reading: { hr: 128, t: 38.6, o: 91, ago: 3 } },          // C-0011 vital urgent
@@ -442,7 +442,9 @@ async function seedControl(db: Db, T: string) {
     // SIGRING100 profile (연동 협의 전 가정 · docs/SIGRING_INTEGRATION.md): daily sync only, no location / fall / SOS
     { region: "rg_haesol", age: "80대", device: "smart_ring", sigring: "drop" },                                                      // C-0015 vitality ↓ + skin temp ↑
     { region: "rg_saebom", age: "70대", device: "smart_ring", sigring: "steady" },                                                    // C-0016 steady
-    { region: "rg_daon", age: "80대", device: "smart_ring", sigring: "short_sleep", visit: "scheduled" },                             // C-0017 steady, visit later
+    // C-0017: usually sleeps ~5.5h (normal for them); last 3 days fewer steps + longer sleep. Below every single-rule threshold
+    // (steps ≥ 50% of usual, sleep change < 120 min) → no signal, but the priority score ranks it (docs/WEARABLE_PRIORITY.md).
+    { region: "rg_daon", age: "80대", device: "smart_ring", sigring: "withdrawal", visit: "scheduled" },
   ];
   for (let n = 4; n < 20; n++) {
     const region = R[n % 4];
@@ -477,9 +479,10 @@ async function seedControl(db: Db, T: string) {
       const days: DailySummary[] = [];
       for (let j = 16; j >= 1; j--) {
         const late = s.sigring === "drop" && j <= 2;
+        const slow = s.sigring === "withdrawal" && j <= 3;
         days.push({
-          date: d(-j), wearMinutes: 1320 + ((j * 31) % 90), steps: late ? 1700 : 3200 + ((j * 137) % 700), activeMinutes: late ? 15 : 35 + (j % 8),
-          sleepMinutes: s.sigring === "short_sleep" ? 330 + (j % 20) : 410 + ((j * 13) % 40), sleepDeepMinutes: 70 + (j % 15), sleepRemMinutes: 80 + (j % 20),
+          date: d(-j), wearMinutes: 1320 + ((j * 31) % 90), steps: late ? 1700 : slow ? 2100 : 3200 + ((j * 137) % 700), activeMinutes: late ? 15 : slow ? 24 : 35 + (j % 8),
+          sleepMinutes: s.sigring === "withdrawal" ? (slow ? 425 + (j % 5) : 330 + (j % 20)) : 410 + ((j * 13) % 40), sleepDeepMinutes: 70 + (j % 15), sleepRemMinutes: 80 + (j % 20),
           restingHeartRate: late ? 74 : 63 + (j % 4), hrvRmssd: late ? 17 : 29 + (j % 5), skinTempDeviationC: late ? 1.3 : ((j % 5) - 2) / 10,
           stressIndex: late ? 72 : 35 + (j % 10), vitalityScore: late ? 66 : 80 + (j % 5),
         });

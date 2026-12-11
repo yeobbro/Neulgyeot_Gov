@@ -113,6 +113,7 @@ Headers: `Authorization: Bearer <client key>` (scope `wearables:write`), `X-Trac
 
 - 임계값은 `lib/domain/wearable.ts`의 `SIGNAL_RULES` 한 곳에 있습니다. 파일럿 후 지자체 설정값으로 분리합니다.
 - 신호마다 근거(값·기준선·임계값·기준선 일수)를 저장하고 화면에 그대로 보여 줍니다.
+- 일 요약 기기 착용자의 **확인 순서**(여러 항목·지속 일수를 더한 점수표, 진단 아님)는 [WEARABLE_PRIORITY.md](WEARABLE_PRIORITY.md)에 있습니다. 신호 규칙은 그대로이고, 점수는 아침 안부 요약의 정렬과 근거 표시에만 씁니다.
 - 한 사례에 열린 `wearable_check` 업무가 있으면 새 업무를 만들지 않고 신호만 묶습니다 (업무 폭주 방지). 신호를 모두 처리하면 업무가 자동 완료됩니다.
 
 ## 6. 개인정보·권한
