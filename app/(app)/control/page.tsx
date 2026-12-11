@@ -6,6 +6,7 @@ import {
   ALERT_STATUS_LABEL, DISPATCH_STATUS_LABEL, PROVISIONAL_VITAL_THRESHOLDS, SUBJECT_STATUSES, SUBJECT_STATUS_CHIP, SUBJECT_STATUS_COLOR, SUBJECT_STATUS_LABEL,
   type AlertStatus, type DispatchStatus, type SubjectStatus,
 } from "@/lib/domain/control";
+import { PRIORITY_RULES, PRIORITY_STATUS_LABEL } from "@/lib/domain/wearable-priority";
 import { fmtDateTime } from "@/lib/format";
 import { isAdmin } from "@/lib/server/authz";
 import { withPage } from "@/lib/server/page";
@@ -109,7 +110,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
             <div className="ctl-card-head"><h2 id="watch-h">주요 대상자 실시간 모니터링</h2><Link href="/cases">전체보기 ›</Link></div>
             {watch.length === 0 ? <Empty>모니터링 대상 없음</Empty> : (
               <div className="ctl-scroll" tabIndex={0} role="region" aria-label="표 영역 (가로 스크롤)"><table className="ctl-table">
-                <thead><tr><th scope="col">대상자</th><th scope="col">상태</th><th scope="col">측정값</th><th scope="col">위치/서비스</th></tr></thead>
+                <thead><tr><th scope="col">확인 순서</th><th scope="col">대상자</th><th scope="col">상태</th><th scope="col">측정값</th><th scope="col">위치/서비스</th></tr></thead>
                 <tbody>
                   {watch.map((s) => (
                     <tr key={s.caseId}>
@@ -167,15 +168,17 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
           <h2 id="morning-h">아침 안부 요약 · 링 착용자 ({o.morning.length}명)</h2>
           <span className="muted">하루 단위로 동기화되는 기기(예: 시그링)의 어제 요약을 본인 평소(최근 14일 중앙값)와 비교합니다. 진단이 아닙니다.</span>
         </div>
+        <p className="muted" data-testid="priority-note" style={{ margin: "4px 0 8px" }}>확인 순서: 평소(최근 2일 제외 {PRIORITY_RULES.baselineWindowDays}일)보다 얼마나·며칠째·몇 가지가 함께 다른지 점수표로 더해 정합니다. 질병·응급 확률이 아니며, 미착용·미수신은 점수에 넣지 않고 따로 표시합니다. 위에서 {PRIORITY_RULES.dailyTopN}명까지 &apos;오늘 먼저&apos;로 표시합니다.</p>
         {o.morning.length === 0 ? <Empty>일 요약 기기 착용자가 없습니다.</Empty> : (
           <div className="ctl-scroll" tabIndex={0} role="region" aria-label="표 영역 (가로 스크롤)"><table className="ctl-table" data-testid="morning-summary">
-            <thead><tr><th scope="col">대상자</th><th scope="col">기기</th><th scope="col">요약일</th><th scope="col">활력 지수 (평소)</th><th scope="col">수면 (평소)</th><th scope="col">걸음 (평소)</th><th scope="col">피부 온도</th><th scope="col">확인</th><th scope="col">요약 초안</th></tr></thead>
+            <thead><tr><th scope="col">확인 순서</th><th scope="col">대상자</th><th scope="col">기기</th><th scope="col">요약일</th><th scope="col">활력 지수 (평소)</th><th scope="col">수면 (평소)</th><th scope="col">걸음 (평소)</th><th scope="col">피부 온도</th><th scope="col">확인 근거 (점수)</th><th scope="col">확인</th><th scope="col">요약 초안</th></tr></thead>
             <tbody>
               {o.morning.map((m) => {
                 const low = m.vitality != null && m.vitalityUsual != null && m.vitalityUsual - m.vitality >= 10;
                 const hm = (x: number | null) => (x == null ? "—" : `${Math.floor(x / 60)}h ${String(x % 60).padStart(2, "0")}m`);
                 return (
-                  <tr key={m.caseId}>
+                  <tr key={m.caseId} data-testid={`priority-row-${m.caseId}`}>
+                    <td>{m.rank}{m.todayCheck && <span className="ctl-chip" style={{ background: SUBJECT_STATUS_CHIP.caution, marginLeft: 6 }}>오늘 먼저</span>}</td>
                     <td><Link href={`/cases/${m.caseId}?tab=wearable`}>{m.name}</Link> <small className="muted">({m.ageBand ?? "—"}) · {m.region}</small></td>
                     <td><small>{m.profileLabel}</small></td>
                     <td>{m.date ?? "—"}</td>
@@ -183,6 +186,15 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
                     <td>{hm(m.sleepMinutes)} <small className="muted">({hm(m.sleepUsual)})</small></td>
                     <td>{m.steps?.toLocaleString("ko-KR") ?? "—"} <small className="muted">({m.stepsUsual?.toLocaleString("ko-KR") ?? "—"})</small></td>
                     <td className={m.skinTempDeviationC != null && m.skinTempDeviationC >= 1 ? "amber" : ""}>{m.skinTempDeviationC != null ? `${m.skinTempDeviationC > 0 ? "+" : ""}${m.skinTempDeviationC.toFixed(1)}℃` : "—"}</td>
+                    <td data-testid="priority-reasons">
+                      {m.priority.status === "scored" || m.priority.total > 0 ? <strong>{m.priority.total}점</strong> : <span className="muted">{PRIORITY_STATUS_LABEL[m.priority.status]}</span>}
+                      {m.priority.reasons.length > 0 && (
+                        <ul style={{ margin: "2px 0 0", paddingLeft: 16 }}>
+                          {m.priority.reasons.slice(0, 3).map((r) => <li key={r}><small>{r}</small></li>)}
+                          {m.priority.reasons.length > 3 && <li><small className="muted">외 {m.priority.reasons.length - 3}건</small></li>}
+                        </ul>
+                      )}
+                    </td>
                     <td>{m.openSignals > 0 ? <span className="ctl-chip" style={{ background: SUBJECT_STATUS_CHIP.caution }}>신호 {m.openSignals}건</span> : <span className="muted">평소와 비슷</span>}</td>
                     <td>{m.todayDraft ? (
                       <Link href={`/cases/${m.caseId}?tab=ai`} aria-label={`${m.name} 오늘 아침 안부 요약 초안 ${m.todayDraft.state === "approved" ? "승인됨" : m.todayDraft.state === "discarded" ? "폐기됨" : "검토하기"}`}>
