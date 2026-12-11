@@ -19,7 +19,9 @@ import { assertCaseRead, assertCaseWrite, isAdmin, isStaff, regionScopeSql } fro
 import type { Db } from "../db/client";
 import { newId } from "../db/ids";
 import { badTransition, conflict, forbidden, invalid, notFound } from "../errors";
+import { nextActions } from "../../domain/next-actions";
 import { notify } from "./common";
+import { conflictsForCases } from "./record-conflicts";
 
 const OPEN_CASE = `c.status NOT IN ('CLOSED', 'WITHDRAWN')`;
 const iso = (v: string | Date | null | undefined) => (v ? new Date(v).toISOString() : null);
@@ -210,16 +212,22 @@ export async function controlOverview(tx: Db, actor: Actor, now = new Date(), op
   const todayFlags = todayCheckFlags(morningRows.map((m) => m.priority));
   const morning = morningRows.map((m, i) => ({ ...m, rank: i + 1, todayCheck: todayFlags[i] }));
 
+  // 기록 불일치 후보 (rules only) and the signed-in staff member's ordered "다음 할 일" — docs/RECORD_CONFLICTS.md
+  const conflicts = (await conflictsForCases(tx, ids, now)).map((c) => ({ ...c, name: subjectOf.get(c.caseId)?.name ?? "", caseCode: subjectOf.get(c.caseId)?.caseCode ?? "" }));
+  const dispatchList = dispatches.map((d) => ({
+    id: d.id as string, caseId: d.case_id as string, caseCode: subjectOf.get(d.case_id)?.caseCode ?? "", name: subjectOf.get(d.case_id)?.name ?? "",
+    status: d.status as string, assigneeId: d.assignee_id as string, assigneeName: d.assignee_name as string, at: iso(d.requested_at)!,
+  }));
+  const next = nextActions({ actorId: actor.id, feed, dispatches: dispatchList, morning, conflicts, nameOf: (id) => subjectOf.get(id)?.name ?? "" });
+
   await audit(tx, actor, opts.auditAs ?? "control.view", { type: opts.auditAs === "field.view" ? "field" : "control" }, "success", {
-    subjects: subjects.length, currentLocationsShown: subjects.filter((s) => s.location.mode === "current").length,
+    subjects: subjects.length, currentLocationsShown: subjects.filter((s) => s.location.mode === "current").length, recordConflicts: conflicts.length,
   });
 
   return {
     asOf: now.toISOString(), subjects, statusCounts, feed, serviceGroups, staff, providerVisits, morning,
-    dispatches: dispatches.map((d) => ({
-      id: d.id as string, caseId: d.case_id as string, caseCode: subjectOf.get(d.case_id)?.caseCode ?? "", name: subjectOf.get(d.case_id)?.name ?? "",
-      status: d.status as string, assigneeId: d.assignee_id as string, assigneeName: d.assignee_name as string, at: iso(d.requested_at)!,
-    })),
+    conflicts, nextActions: next,
+    dispatches: dispatchList,
     kpis: {
       total: subjects.length, monitored, caution: statusCounts.caution, urgent: statusCounts.urgent,
       servicesActive: services.filter((s) => s.status === "STARTED").length,

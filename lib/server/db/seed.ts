@@ -499,6 +499,11 @@ async function seedControl(db: Db, T: string) {
         for (const [i, g] of sigs.entries())
           await ins(db, "wearable_signals", { id: `wsg_${no}_${i}`, tenant_id: T, case_id: cid, device_id: `wdv_${no}`, signal_type: g.type, signal_date: g.date, message: g.message, basis: g.basis, task_id: `tsk_wear_${no}` });
       }
+      // DEMO: a phone check recorded "no change" while that week's wearable signals are still unreviewed
+      // → shows the rule-based "기록 불일치 후보" (docs/RECORD_CONFLICTS.md).
+      if (s.sigring === "drop" && sigs.length)
+        await ins(db, "monitoring_records", { id: `mon_${no}`, tenant_id: T, case_id: cid, checked_at: min(-90), method: "phone", service_used: "yes", satisfaction: "satisfied",
+          status_change: "", plan_change_needed: false, next_due_at: d(30), opinion: "통화 양호, 서비스 이용 원활 (DEMO)", recorded_by: w });
     } else if (s.device) {
       const metrics = ["wear", "activity", "sleep", "heart_rate", "spo2", "temperature", "fall", "sos"];
       await ins(db, "wearable_consents", { id: `wcn_${no}`, tenant_id: T, case_id: cid, metrics, legal_basis: legal, consent_recorded_at: iso(-50), retention_days: 90, recorded_by: w });

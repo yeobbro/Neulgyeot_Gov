@@ -50,7 +50,15 @@ export async function fieldHome(tx: Db, actor: Actor, now = new Date()) {
       .filter((d) => (admin ? true : d.assigneeId === actor.id))
       .map((d) => ({ ...d, subject: o.subjects.find((s) => s.caseId === d.caseId) ?? null }));
     const visits = mineIds.size ? await visitsToday(tx, `v.case_id = ANY($1)`, [[...mineIds]]) : [];
-    return { kind: "staff" as const, asOf: o.asOf, dispatches, subjects, visits };
+    // conflicts for my cases only; the overview's next actions already target the signed-in actor's own dispatches
+    const conflicts = o.conflicts.filter((c) => mineIds.has(c.caseId));
+    const mineAction = (a: (typeof o.nextActions)[number]) => {
+      const m = /[?&]focus=([^&#]+)|\/cases\/([^?/#]+)/.exec(a.href);
+      const caseId = m?.[1] ?? m?.[2];
+      return !caseId || mineIds.has(caseId);
+    };
+    const nextActions = o.nextActions.filter((a) => a.kind !== "record_conflict" && mineAction(a));
+    return { kind: "staff" as const, asOf: o.asOf, dispatches, subjects, visits, conflicts, nextActions };
   }
   if (hasRole(actor, "service_provider") && actor.providerId) {
     const visits = await visitsToday(tx, `v.provider_id = $1`, [actor.providerId]);

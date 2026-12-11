@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AlertActions } from "@/components/client/ControlActions";
 import { DispatchFlow, VisitCheckin } from "@/components/client/FieldActions";
+import { ConflictList, NextActionCard } from "@/components/WorkAssist";
 import { StaticMap } from "@/components/StaticMap";
 import { DISPATCH_STATUS_LABEL, LOCATION_REASON_LABEL, SUBJECT_STATUS_CHIP, SUBJECT_STATUS_LABEL, VISIT_STATUS_LABEL, type DispatchStatus, type VisitStatus } from "@/lib/domain/control";
 import { SERVICE_TYPE_LABEL, type ServiceType } from "@/lib/domain/enums";
@@ -94,6 +95,7 @@ export default async function FieldPage({ searchParams }: { searchParams: Promis
     <>
       {tab === "dispatch" && (
         <>
+          <NextActionCard actions={home.nextActions} compact />
           <h1 className="fld-h1">출동 요청 <small>진행 중 {active.length}건</small></h1>
           {active.length === 0 ? <p className="fld-empty">진행 중인 출동 요청이 없습니다.</p> : (
             <ul className="fld-list" data-testid="fld-dispatches">
@@ -121,6 +123,7 @@ export default async function FieldPage({ searchParams }: { searchParams: Promis
               </ul>
             </>
           )}
+          <ConflictList conflicts={home.conflicts} compact />
           {doneToday.length > 0 && <p className="muted fld-small">오늘 종료된 출동 {doneToday.length}건: {doneToday.map((d) => `${d.caseCode} ${DISPATCH_STATUS_LABEL[d.status as DispatchStatus]}`).join(" · ")}</p>}
         </>
       )}

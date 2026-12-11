@@ -407,3 +407,40 @@ ol.timeline time { color: var(--text-3); font-size: 12px; display: block; }
 .fld-tabs a[aria-current="page"] { color: var(--blue); box-shadow: inset 0 3px 0 var(--blue); }
 .fld-tabs b { background: var(--red); color: #fff; border-radius: 10px; font-size: 11.5px; padding: 0 7px; }
 .fld-tabs b.amber-b { background: #8a5300; }
+
+/* 업무 보조: 다음 할 일 · 기록 불일치 후보 (components/WorkAssist.tsx) */
+.wa-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin: 14px 0; align-items: start; }
+.wa-row > :only-child { grid-column: 1 / -1; }
+.wa-row > .wa-card { margin: 0; }
+.wa-card { padding: 14px 16px; border-radius: 10px; }
+.wa-card h2 { font-size: 16px; }
+.wa-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+.wa-empty { margin: 0; }
+.wa-first { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 12px 14px; border-radius: 10px;
+  background: var(--blue-soft); border: 1px solid #c9dbf6; color: inherit; text-decoration: none; min-height: 44px; }
+.wa-first:hover { border-color: var(--blue); }
+.wa-first strong { font-size: 15.5px; }
+.wa-first .wa-reason { grid-column: 2; font-size: 12.5px; color: var(--text-2); }
+.wa-first .wa-go { grid-row: 1 / span 2; grid-column: 3; font-size: 22px; color: var(--text-3); }
+.wa-first.k-urgent_alert { background: var(--red-soft); border-color: #f3c4bf; }
+.wa-first.k-caution_alert, .wa-first.k-record_conflict { background: var(--amber-soft); border-color: #f0d9ae; }
+.wa-kind { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--text-2); white-space: nowrap; }
+.wa-rest { margin: 8px 0 0; padding-left: 22px; font-size: 13.5px; display: grid; gap: 4px; }
+.wa-rest a { color: inherit; text-decoration: none; }
+.wa-rest a:hover { text-decoration: underline; }
+.wa-note { font-size: 12.5px; color: var(--text-2); margin: 0 0 8px; }
+.wa-conflicts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.wa-conflicts > li { border: 1px solid #f0d9ae; border-left: 4px solid #d48a00; border-radius: 8px; padding: 10px 12px; }
+.wa-c-title { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; font-size: 13.5px; }
+.wa-rule { margin-left: auto; font-size: 11.5px; color: var(--text-2); background: var(--amber-soft); border-radius: 999px; padding: 2px 8px; }
+.wa-c-what { margin: 4px 0 8px; font-weight: 600; font-size: 14px; }
+.wa-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.wa-sides > div { background: var(--gray-soft); border-radius: 6px; padding: 8px 10px; min-width: 0; }
+.wa-sides dt { font-size: 11.5px; font-weight: 700; color: var(--text-2); }
+.wa-sides dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.wa-src { display: block; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: var(--text-3); margin-top: 3px; }
+.wa-caveat { margin: 8px 0 0; font-size: 12.5px; color: var(--text-2); }
+.wa-caveat a { text-decoration: underline; font-weight: 600; }
+.wa-compact { margin-bottom: 12px; }
+.wa-compact .wa-sides { grid-template-columns: 1fr; }
+@media (max-width: 900px) { .wa-row { grid-template-columns: 1fr; } .wa-sides { grid-template-columns: 1fr; } }
