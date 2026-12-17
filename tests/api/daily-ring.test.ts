@@ -16,7 +16,7 @@ after(async () => { await db.close(); });
 const today = new Date().toISOString().slice(0, 10);
 const send = (body: unknown) => call(intake.POST, { method: "POST", body, headers: { authorization: `Bearer ${DEMO_WEARABLE_KEY_DEFAULT}` }, csrf: false });
 const reg = (body: Record<string, unknown>) => call(caseWearables.POST, { as: DEMO_USERS.cmHaesol, params: { id: "case_1" }, body: {
-  clientId: "ic_gaon_wear", deviceKind: "smart_ring", deviceProfile: "sigring100", deviceRef: "SIGRING-TEST-0001", modelLabel: "SIGRING100",
+  clientId: "ic_gaon_wear", deviceKind: "smart_ring", deviceProfile: "daily_ring_a", deviceRef: "RING-A-TEST-0001", modelLabel: "ê°ì ì¤ë§í¸ë§ A",
   metrics: ["wear", "sleep", "vitality", "hrv", "skin_temp"], legalBasis: "정보주체 별도 동의 (DEMO)", consentRecordedAt: today, retentionDays: 90, separateConsentConfirmed: true, ...body,
 } });
 
@@ -28,19 +28,19 @@ test("registration refuses consent categories the device cannot measure, and a p
   const ok = await reg({});
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   const [d] = await db.query<any>(`SELECT device_profile FROM wearable_devices WHERE id = $1`, [ok.json.id]);
-  assert.equal(d.device_profile, "sigring100");
+  assert.equal(d.device_profile, "daily_ring_a");
 });
 
 test("contract 0.2 carries ring metrics; 0.1 refuses them; values are stored and compared with the usual", async () => {
-  const v01 = await send({ schemaVersion: "0.1", deviceRef: "SIGRING-TEST-0001", summaries: [{ date: today, wearMinutes: 1300, vitalityScore: 80 }] });
+  const v01 = await send({ schemaVersion: "0.1", deviceRef: "RING-A-TEST-0001", summaries: [{ date: today, wearMinutes: 1300, vitalityScore: 80 }] });
   assert.equal(v01.status, 400);
-  const r = await send({ schemaVersion: "0.2", deviceRef: "SIGRING-TEST-0001", summaries: [{ date: today, wearMinutes: 1300, sleepMinutes: 420, sleepDeepMinutes: 80, vitalityScore: 81, hrvRmssd: 31, skinTempDeviationC: 1.4 }] });
+  const r = await send({ schemaVersion: "0.2", deviceRef: "RING-A-TEST-0001", summaries: [{ date: today, wearMinutes: 1300, sleepMinutes: 420, sleepDeepMinutes: 80, vitalityScore: 81, hrvRmssd: 31, skinTempDeviationC: 1.4 }] });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal(r.json.signalsCreated, 1, "skin temperature rise needs no baseline window");
   const [row] = await db.query<any>(`SELECT vitality_score, hrv_rmssd, skin_temp_dev_c, sleep_deep_minutes FROM wearable_daily_summaries WHERE case_id = 'case_1'`);
   assert.deepEqual([row.vitality_score, row.hrv_rmssd, row.skin_temp_dev_c, row.sleep_deep_minutes], [81, 31, 1.4, 80]);
   // stress was not consented → whole payload refused
-  const bad = await send({ schemaVersion: "0.2", deviceRef: "SIGRING-TEST-0001", summaries: [{ date: today, wearMinutes: 1300, stressIndex: 40 }] });
+  const bad = await send({ schemaVersion: "0.2", deviceRef: "RING-A-TEST-0001", summaries: [{ date: today, wearMinutes: 1300, stressIndex: 40 }] });
   assert.equal(bad.status, 422);
   assert.deepEqual(bad.json.error.fields, ["stressIndex"]);
 });
@@ -50,7 +50,7 @@ test("no location for a device without GPS: consent registration and gateway fix
   assert.equal(c.status, 400);
   assert.match(c.json.error.message, /위치\(GPS\) 기능이 없어/);
   const f = await call(locations.POST, { method: "POST", csrf: false, headers: { authorization: `Bearer ${DEMO_WEARABLE_KEY_DEFAULT}` },
-    body: { schemaVersion: "0.1", deviceRef: "SIGRING-SYN-0016", fixes: [{ measuredAt: new Date().toISOString(), latitude: 37.47, longitude: 127.1 }] } });
+    body: { schemaVersion: "0.1", deviceRef: "RING-A-SYN-0016", fixes: [{ measuredAt: new Date().toISOString(), latitude: 37.47, longitude: 127.1 }] } });
   assert.equal(f.status, 422);
   assert.equal(f.json.error.code, "DEVICE_HAS_NO_LOCATION");
 });

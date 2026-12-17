@@ -44,7 +44,7 @@ const summarySchema = z
     spo2Min: opt(50, 100),
     fallEvents: opt(0, 100),
     sosEvents: opt(0, 100),
-    // contract 0.2 — ring-type metrics (docs/SIGRING_INTEGRATION.md)
+    // contract 0.2 — ring-type metrics (docs/DAILY_RING_INTEGRATION.md)
     sleepDeepMinutes: opt(0, 1440),
     sleepRemMinutes: opt(0, 1440),
     hrvRmssd: opt(1, 300),

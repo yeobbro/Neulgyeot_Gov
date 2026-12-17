@@ -61,7 +61,7 @@ export type DailySummary = {
   spo2Min?: number | null;
   fallEvents?: number | null;
   sosEvents?: number | null;
-  /** contract 0.2 (ring-type devices, e.g. SIGRING100 — docs/SIGRING_INTEGRATION.md) */
+  /** contract 0.2 (ring-type devices, e.g. fictional ring A — docs/DAILY_RING_INTEGRATION.md) */
   sleepDeepMinutes?: number | null;
   sleepRemMinutes?: number | null;
   hrvRmssd?: number | null;

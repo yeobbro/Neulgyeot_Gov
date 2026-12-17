@@ -2,7 +2,7 @@
 
 > 늘곁 지자체용 · 2026-12-11 · 점수표 버전 `p1-2026-12`
 > 임계값과 점수는 모두 **의료진·사회복지 현장 검토 전 임시값**이다. 시연 데이터는 합성이다.
-> 관련: [WEARABLE_INTEGRATION.md](WEARABLE_INTEGRATION.md) · [SIGRING_INTEGRATION.md](SIGRING_INTEGRATION.md)
+> 관련: [WEARABLE_INTEGRATION.md](WEARABLE_INTEGRATION.md) · [DAILY_RING_INTEGRATION.md](DAILY_RING_INTEGRATION.md)
 
 ## 1. 무엇인가
 

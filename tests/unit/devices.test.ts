@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { DEVICE_PROFILES, defaultProfileFor, profileOf, unsupportedMetrics } from "../../lib/domain/devices";
 import { evaluateDay, type DailySummary } from "../../lib/domain/wearable";
 
-test("SIGRING100 profile reflects the public spec: no location / fall / SOS, daily phone sync, not a medical device", () => {
-  const p = DEVICE_PROFILES.sigring100;
+test("Daily-sync ring A profile: no location / fall / SOS, daily phone sync, not a medical device", () => {
+  const p = DEVICE_PROFILES.daily_ring_a;
   assert.equal(p.location, false);
   assert.equal(p.realtimeReadings, false);
   assert.equal(p.medicalDevice, false);
-  assert.deepEqual(unsupportedMetrics("sigring100", ["wear", "vitality", "fall", "sos", "temperature"]), ["fall", "sos", "temperature"]);
+  assert.deepEqual(unsupportedMetrics("daily_ring_a", ["wear", "vitality", "fall", "sos", "temperature"]), ["fall", "sos", "temperature"]);
   assert.deepEqual(p.unconfirmed, ["spo2"]);
   assert.equal(profileOf("unknown").id, "generic_ring");
   assert.equal(defaultProfileFor("smart_watch"), "generic_watch");
