@@ -432,19 +432,19 @@ async function seedControl(db: Db, T: string) {
     await ins(db, "care_locations", { id: `cloc_${cid}`, tenant_id: T, case_id: cid, label: "거주지 근사 위치 (DEMO · 실제 주소 아님)", latitude: p.lat, longitude: p.lng, recorded_by: worker(rid) });
   }
 
-  type S = { region: string; age: string; device?: "smart_ring" | "smart_watch"; loc?: "fresh" | "stale"; reading?: { hr: number; t?: number; o?: number; ago: number; event?: "sos" | "fall" }; visit?: "in_progress" | "scheduled" | "completed"; sigring?: "drop" | "steady" | "withdrawal" };
+  type S = { region: string; age: string; device?: "smart_ring" | "smart_watch"; loc?: "fresh" | "stale"; reading?: { hr: number; t?: number; o?: number; ago: number; event?: "sos" | "fall" }; visit?: "in_progress" | "scheduled" | "completed"; dailyRing?: "drop" | "steady" | "withdrawal" };
   const R = ["rg_haesol", "rg_daon", "rg_maru", "rg_saebom"];
   const subjects: S[] = [
     { region: "rg_daon", age: "80대", device: "smart_watch", loc: "fresh", reading: { hr: 128, t: 38.6, o: 91, ago: 3 } },          // C-0011 vital urgent
     { region: "rg_haesol", age: "70대", device: "smart_ring", reading: { hr: 102, t: 37.8, o: 96, ago: 12 } },                       // C-0012 vital caution
     { region: "rg_maru", age: "80대", device: "smart_ring", reading: { hr: 74, t: 36.6, o: 97, ago: 200 } },                         // C-0013 stale reading
     { region: "rg_saebom", age: "90대", device: "smart_watch", loc: "fresh", reading: { hr: 96, ago: 8, event: "sos" } },            // C-0014 SOS + dispatch
-    // SIGRING100 profile (연동 협의 전 가정 · docs/SIGRING_INTEGRATION.md): daily sync only, no location / fall / SOS
-    { region: "rg_haesol", age: "80대", device: "smart_ring", sigring: "drop" },                                                      // C-0015 vitality ↓ + skin temp ↑
-    { region: "rg_saebom", age: "70대", device: "smart_ring", sigring: "steady" },                                                    // C-0016 steady
+    // fictional ring A profile (연동 협의 전 가정 · docs/DAILY_RING_INTEGRATION.md): daily sync only, no location / fall / SOS
+    { region: "rg_haesol", age: "80대", device: "smart_ring", dailyRing: "drop" },                                                      // C-0015 vitality ↓ + skin temp ↑
+    { region: "rg_saebom", age: "70대", device: "smart_ring", dailyRing: "steady" },                                                    // C-0016 steady
     // C-0017: usually sleeps ~5.5h (normal for them); last 3 days fewer steps + longer sleep. Below every single-rule threshold
     // (steps ≥ 50% of usual, sleep change < 120 min) → no signal, but the priority score ranks it (docs/WEARABLE_PRIORITY.md).
-    { region: "rg_daon", age: "80대", device: "smart_ring", sigring: "withdrawal", visit: "scheduled" },
+    { region: "rg_daon", age: "80대", device: "smart_ring", dailyRing: "withdrawal", visit: "scheduled" },
   ];
   for (let n = 4; n < 20; n++) {
     const region = R[n % 4];
@@ -471,18 +471,18 @@ async function seedControl(db: Db, T: string) {
     const home = near(s.region, k + 1);
     await ins(db, "care_locations", { id: `cloc_${cid}`, tenant_id: T, case_id: cid, label: "거주지 근사 위치 (DEMO · 실제 주소 아님)", latitude: home.lat, longitude: home.lng, recorded_by: w });
 
-    if (s.device && s.sigring) {
+    if (s.device && s.dailyRing) {
       const metrics = ["wear", "activity", "sleep", "heart_rate", "hrv", "skin_temp", "stress", "vitality"];
       await ins(db, "wearable_consents", { id: `wcn_${no}`, tenant_id: T, case_id: cid, metrics, legal_basis: legal, consent_recorded_at: iso(-50), retention_days: 90, recorded_by: w });
-      await ins(db, "wearable_devices", { id: `wdv_${no}`, tenant_id: T, case_id: cid, consent_id: `wcn_${no}`, client_id: "ic_gaon_wear", device_ref: `SIGRING-SYN-${String(no).padStart(4, "0")}`,
-        device_kind: "smart_ring", device_profile: "sigring100", model_label: "SIGRING100 (연동 가정 · DEMO)", paired_at: iso(-30), last_received_at: iso(-0.25) });
+      await ins(db, "wearable_devices", { id: `wdv_${no}`, tenant_id: T, case_id: cid, consent_id: `wcn_${no}`, client_id: "ic_gaon_wear", device_ref: `RING-A-SYN-${String(no).padStart(4, "0")}`,
+        device_kind: "smart_ring", device_profile: "daily_ring_a", model_label: "가상 스마트링 A (DEMO)", paired_at: iso(-30), last_received_at: iso(-0.25) });
       const days: DailySummary[] = [];
       for (let j = 16; j >= 1; j--) {
-        const late = s.sigring === "drop" && j <= 2;
-        const slow = s.sigring === "withdrawal" && j <= 3;
+        const late = s.dailyRing === "drop" && j <= 2;
+        const slow = s.dailyRing === "withdrawal" && j <= 3;
         days.push({
           date: d(-j), wearMinutes: 1320 + ((j * 31) % 90), steps: late ? 1700 : slow ? 2100 : 3200 + ((j * 137) % 700), activeMinutes: late ? 15 : slow ? 24 : 35 + (j % 8),
-          sleepMinutes: s.sigring === "withdrawal" ? (slow ? 425 + (j % 5) : 330 + (j % 20)) : 410 + ((j * 13) % 40), sleepDeepMinutes: 70 + (j % 15), sleepRemMinutes: 80 + (j % 20),
+          sleepMinutes: s.dailyRing === "withdrawal" ? (slow ? 425 + (j % 5) : 330 + (j % 20)) : 410 + ((j * 13) % 40), sleepDeepMinutes: 70 + (j % 15), sleepRemMinutes: 80 + (j % 20),
           restingHeartRate: late ? 74 : 63 + (j % 4), hrvRmssd: late ? 17 : 29 + (j % 5), skinTempDeviationC: late ? 1.3 : ((j % 5) - 2) / 10,
           stressIndex: late ? 72 : 35 + (j % 10), vitalityScore: late ? 66 : 80 + (j % 5),
         });
@@ -501,7 +501,7 @@ async function seedControl(db: Db, T: string) {
       }
       // DEMO: a phone check recorded "no change" while that week's wearable signals are still unreviewed
       // → shows the rule-based "기록 불일치 후보" (docs/RECORD_CONFLICTS.md).
-      if (s.sigring === "drop" && sigs.length)
+      if (s.dailyRing === "drop" && sigs.length)
         await ins(db, "monitoring_records", { id: `mon_${no}`, tenant_id: T, case_id: cid, checked_at: min(-90), method: "phone", service_used: "yes", satisfaction: "satisfied",
           status_change: "", plan_change_needed: false, next_due_at: d(30), opinion: "통화 양호, 서비스 이용 원활 (DEMO)", recorded_by: w });
     } else if (s.device) {

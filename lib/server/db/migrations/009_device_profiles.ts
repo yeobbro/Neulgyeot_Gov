@@ -1,6 +1,6 @@
 /**
- * Device capability profiles + ring-type daily metrics (contract 0.2). See docs/SIGRING_INTEGRATION.md.
- *  - wearable_devices.device_profile (generic_ring / generic_watch / sigring100)
+ * Device capability profiles + ring-type daily metrics (contract 0.2). See docs/DAILY_RING_INTEGRATION.md.
+ *  - wearable_devices.device_profile (generic_ring / generic_watch / daily_ring_a)
  *  - wearable_daily_summaries: deep/REM sleep, HRV (RMSSD), skin-temperature deviation, stress index, vitality score
  *  - consent categories: hrv, skin_temp, stress, vitality
  *  - signal types: vitality_drop, hrv_drop, skin_temp_rise

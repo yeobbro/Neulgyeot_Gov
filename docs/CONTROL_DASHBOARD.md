@@ -67,4 +67,4 @@
 1. 현장 인력용 모바일 화면: 출동 수락·도착·완료, 방문 시작/종료 체크인(`service_visits` 상태 변경 API), 현장 메모
 2. 실시간 푸시(웹소켓/SSE), 알림 에스컬레이션(미대응 N분 → 관리자)
 3. 위치·측정값 파기 배치, 기준값 관리 화면(의료진 검토 이력 포함)
-4. 기기별 기능 프로필: 낙상·SOS·위치를 지원하지 않는 기기는 해당 표시를 끔 — [SIGRING_INTEGRATION.md](SIGRING_INTEGRATION.md) 참조
+4. 기기별 기능 프로필: 낙상·SOS·위치를 지원하지 않는 기기는 해당 표시를 끔 — [DAILY_RING_INTEGRATION.md](DAILY_RING_INTEGRATION.md) 참조

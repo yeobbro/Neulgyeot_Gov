@@ -82,7 +82,7 @@ export async function controlOverview(tx: Db, actor: Actor, now = new Date(), op
     const rd = mRead.get(c.id)?.[0];
     const fresh = rd ? now.getTime() - new Date(rd.measured_at).getTime() <= READING_FRESH_MINUTES * 60_000 : false;
     const profile = dev ? profileOf(dev.device_profile) : null;
-    // Daily-sync devices (e.g. SIGRING100) never send real-time readings: judge them by daily summary arrival instead,
+    // Daily-sync devices (e.g. fictional ring A) never send real-time readings: judge them by daily summary arrival instead,
     // so they are not flagged "갱신 지연" all the time. Missing summaries surface as the no_data signal.
     const dailyFresh = dev?.last_received_at ? now.getTime() - new Date(dev.last_received_at).getTime() <= SIGNAL_RULES.noDataHours * 3_600_000 : false;
     const linked = profile ? (profile.realtimeReadings ? fresh : dailyFresh) : false;
@@ -173,7 +173,7 @@ export async function controlOverview(tx: Db, actor: Actor, now = new Date(), op
     }, {}),
   );
 
-  // 아침 안부 요약: daily-sync (ring) wearers — latest day vs the person's own usual (Sigring-style "평소 대비").
+  // 아침 안부 요약: daily-sync (ring) wearers — latest day vs the person's own usual (ring-app-style "평소 대비").
   const dailyIds = subjects.filter((s) => s.device && !s.device.realtime).map((s) => s.caseId);
   const history = dailyIds.length ? await tx.query<DailySummary & { case_id: string }>(
     `SELECT case_id, to_char(summary_date, 'YYYY-MM-DD') AS date, wear_minutes AS "wearMinutes", steps, active_minutes AS "activeMinutes", sleep_minutes AS "sleepMinutes",

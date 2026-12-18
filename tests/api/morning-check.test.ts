@@ -1,5 +1,5 @@
 /**
- * 아침 안부 요약 (morning_check) on the seeded Sigring wearers. In-memory DB, synthetic data, local model mocked (no network).
+ * 아침 안부 요약 (morning_check) on the seeded daily-ring wearers. In-memory DB, synthetic data, local model mocked (no network).
  */
 import assert from "node:assert/strict";
 import { before, test } from "node:test";

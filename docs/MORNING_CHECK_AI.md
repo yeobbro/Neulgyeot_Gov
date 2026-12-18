@@ -2,7 +2,7 @@
 
 > 링(일 요약) 착용 어르신의 어제 기록을 본인 평소와 비교해 사례관리자가 아침에 읽을 짧은 글로 만듭니다.
 > 진단이 아닙니다. 인물·수치는 모두 합성 데이터입니다.
-> 선행: [AI_LOGIC.md](AI_LOGIC.md) · [LOCAL_LLM.md](LOCAL_LLM.md) · [SIGRING_INTEGRATION.md](SIGRING_INTEGRATION.md)
+> 선행: [AI_LOGIC.md](AI_LOGIC.md) · [LOCAL_LLM.md](LOCAL_LLM.md) · [DAILY_RING_INTEGRATION.md](DAILY_RING_INTEGRATION.md)
 
 ## 1. 사용 흐름
 

@@ -172,7 +172,7 @@ export default async function ControlPage({ searchParams }: { searchParams: Prom
       <section className="panel ctl-card" aria-labelledby="morning-h" style={{ marginTop: 16 }}>
         <div className="ctl-card-head">
           <h2 id="morning-h">아침 안부 요약 · 링 착용자 ({o.morning.length}명)</h2>
-          <span className="muted">하루 단위로 동기화되는 기기(예: 시그링)의 어제 요약을 본인 평소(최근 14일 중앙값)와 비교합니다. 진단이 아닙니다.</span>
+          <span className="muted">하루 단위로 동기화되는 기기(예: 스마트링)의 어제 요약을 본인 평소(최근 14일 중앙값)와 비교합니다. 진단이 아닙니다.</span>
         </div>
         <p className="muted" data-testid="priority-note" style={{ margin: "4px 0 8px" }}>확인 순서: 평소(최근 2일 제외 {PRIORITY_RULES.baselineWindowDays}일)보다 얼마나·며칠째·몇 가지가 함께 다른지 점수표로 더해 정합니다. 질병·응급 확률이 아니며, 미착용·미수신은 점수에 넣지 않고 따로 표시합니다. 위에서 {PRIORITY_RULES.dailyTopN}명까지 &apos;오늘 먼저&apos;로 표시합니다.</p>
         {o.morning.length === 0 ? <Empty>일 요약 기기 착용자가 없습니다.</Empty> : (
