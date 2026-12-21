@@ -444,3 +444,10 @@ ol.timeline time { color: var(--text-3); font-size: 12px; display: block; }
 .wa-compact { margin-bottom: 12px; }
 .wa-compact .wa-sides { grid-template-columns: 1fr; }
 @media (max-width: 900px) { .wa-row { grid-template-columns: 1fr; } .wa-sides { grid-template-columns: 1fr; } }
+
+/* 음성 받아쓰기 (1단계 · 시연용) */
+.voice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.voice-btn { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; color: var(--text); }
+.voice-btn.on { background: var(--red); border-color: var(--red); color: #fff; }
+.voice-state { font-size: 13px; color: var(--text-2); flex: 1 1 160px; }
+.voice-note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--text-3); }
